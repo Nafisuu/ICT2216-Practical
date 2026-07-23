@@ -2,6 +2,8 @@ services:
   web:
     build: ./app
     container_name: ssd-Practical
+    depends_on:
+      - appdb
     ports:
       - "80:3000"
       - "443:3443"
@@ -43,11 +45,25 @@ services:
       - "9418:9418"
     restart: unless-stopped
 
+  appdb:
+    image: postgres:15
+    container_name: appdb
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppass
+      POSTGRES_DB: "2401809"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/data:/data:ro
+      - appdb_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
 volumes:
   sonarqube_data:
   sonarqube_extensions:
   sonarqube_logs:
   postgresql_data:
+  appdb_data:
 
   
   
