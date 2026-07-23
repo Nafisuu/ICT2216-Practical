@@ -1,0 +1,4 @@
+node_modules/
+.scannerwork/
+server.log
+.env
