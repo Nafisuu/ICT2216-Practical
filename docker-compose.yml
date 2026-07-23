@@ -32,9 +32,21 @@ services:
       POSTGRES_DB: sonar
     volumes:
       - postgresql_data:/var/lib/postgresql/data
+  git-server:
+    build:
+      context: .
+      dockerfile: gitserver.Dockerfile
+    container_name: git-server
+    ports:
+      - "9418:9418"
+    restart: unless-stopped
 
 volumes:
   sonarqube_data:
   sonarqube_extensions:
   sonarqube_logs:
   postgresql_data:
+
+  
+  
+  
