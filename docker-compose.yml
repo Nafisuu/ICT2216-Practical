@@ -37,6 +37,8 @@ services:
       context: .
       dockerfile: gitserver.Dockerfile
     container_name: git-server
+    volumes:
+      - ./gitrepo:/srv/git
     ports:
       - "9418:9418"
     restart: unless-stopped
