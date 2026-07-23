@@ -4,6 +4,7 @@ services:
     container_name: ssd-Practical
     ports:
       - "80:3000"
+      - "443:3443"
     restart: unless-stopped
 
   sonarqube:
