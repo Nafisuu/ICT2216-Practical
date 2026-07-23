@@ -1,6 +1,6 @@
 const assert = require("assert");
 const request = require("supertest");
-const app = require("../app/server");
+const app = require("../server");
 
 describe("integration", function () {
   it("home page has username and password fields", async () => {

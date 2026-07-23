@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-workflow_dispatch:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +13,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    container:
+      image: node:20
+      options: --network-alias testserver
     services:
       postgres:
         image: postgres:15
@@ -20,33 +23,28 @@ jobs:
           POSTGRES_USER: appuser
           POSTGRES_PASSWORD: apppass
           POSTGRES_DB: "2401809"
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
       selenium:
         image: selenium/standalone-chrome
         options: --shm-size=2g
-        ports:
-          - 4444:4444
     env:
-      DB_HOST: localhost
+      DB_HOST: postgres
       DB_USER: appuser
       DB_PASSWORD: apppass
       DB_NAME: "2401809"
       PGPASSWORD: apppass
+      TEST_BASE_URL: http://testserver:3000
+      SELENIUM_HOST: http://selenium:4444/wd/hub
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: apt-get update && apt-get install -y postgresql-client
       - name: Load schema + common passwords
         run: |
-          psql -h localhost -U appuser -d 2401809 -c "CREATE TABLE common_passwords (password TEXT);"
-          psql -h localhost -U appuser -d 2401809 -c "\copy common_passwords(password) FROM 'db/data/100k-most-used-passwords-NCSC.txt'"
-          psql -h localhost -U appuser -d 2401809 -c "CREATE TABLE users (username TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());"
+          psql -h postgres -U appuser -d 2401809 -c "CREATE TABLE common_passwords (password TEXT);"
+          psql -h postgres -U appuser -d 2401809 -c "\copy common_passwords(password) FROM 'db/data/100k-most-used-passwords-NCSC.txt'"
+          psql -h postgres -U appuser -d 2401809 -c "CREATE TABLE users (username TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());"
       - name: Install dependencies
         working-directory: app
         run: npm install
@@ -62,16 +60,27 @@ jobs:
       - name: Wait for Selenium
         run: |
           for i in $(seq 1 20); do
-            if curl -sf http://localhost:4444/wd/hub/status | grep -q '"ready"[^,]*true'; then echo ready; exit 0; fi
+            if curl -sf http://selenium:4444/wd/hub/status | grep -q '"ready"[^,]*true'; then echo ready; exit 0; fi
             sleep 3
           done
           exit 1
       - name: UI test over HTTP
         working-directory: app
-        env:
-          TEST_BASE_URL: http://localhost:3000
-          SELENIUM_HOST: http://localhost:4444/wd/hub
-        run: node ../tests/SeleniumTest.mjs
+        run: node tests/selenium.mjs
+
+  eslint-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+      - name: ESLint Security scan
+        working-directory: app
+        run: npx eslint .
 
   dependency-check:
     runs-on: ubuntu-latest

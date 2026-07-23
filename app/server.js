@@ -5,11 +5,11 @@ const app = express();
 app.use(express.urlencoded({ extended: false }));
 
 const pool = new Pool({
-  host: process.env.DB_HOST || "appdb",
+  host: process.env.DB_HOST,
   port: 5432,
-  user: process.env.DB_USER || "appuser",
-  password: process.env.DB_PASSWORD || "apppass",
-  database: process.env.DB_NAME || "2401809",
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
 });
 
 const MIN = 8, MAX = 64;
