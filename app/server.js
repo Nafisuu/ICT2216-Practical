@@ -90,10 +90,13 @@ app.post("/logout", (req, res) => res.redirect("/"));
 if (require.main === module) {
   const fs = require("fs");
   const http = require("http");
-  const https = require("https");
   http.createServer(app).listen(3000, () => console.log("HTTP on 3000"));
-  const tls = { key: fs.readFileSync("certs/key.pem"), cert: fs.readFileSync("certs/cert.pem") };
-  https.createServer(tls, app).listen(3443, () => console.log("HTTPS on 3443"));
+  // Serve HTTPS only when the self-signed cert exists (present in Docker, absent in CI).
+  if (fs.existsSync("certs/key.pem") && fs.existsSync("certs/cert.pem")) {
+    const https = require("https");
+    const tls = { key: fs.readFileSync("certs/key.pem"), cert: fs.readFileSync("certs/cert.pem") };
+    https.createServer(tls, app).listen(3443, () => console.log("HTTPS on 3443"));
+  }
 }
 
 module.exports = app;

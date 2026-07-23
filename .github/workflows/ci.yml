@@ -1,0 +1,89 @@
+name: SSD CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: appuser
+          POSTGRES_PASSWORD: apppass
+          POSTGRES_DB: "2401809"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+      selenium:
+        image: selenium/standalone-chrome
+        options: --shm-size=2g
+        ports:
+          - 4444:4444
+    env:
+      DB_HOST: localhost
+      DB_USER: appuser
+      DB_PASSWORD: apppass
+      DB_NAME: "2401809"
+      PGPASSWORD: apppass
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Load schema + common passwords
+        run: |
+          psql -h localhost -U appuser -d 2401809 -c "CREATE TABLE common_passwords (password TEXT);"
+          psql -h localhost -U appuser -d 2401809 -c "\copy common_passwords(password) FROM 'db/data/100k-most-used-passwords-NCSC.txt'"
+          psql -h localhost -U appuser -d 2401809 -c "CREATE TABLE users (username TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());"
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+      - name: Integration tests
+        working-directory: app
+        run: npm test
+      - name: Start web app
+        working-directory: app
+        run: |
+          nohup node server.js > server.log 2>&1 &
+          sleep 5
+          curl -f http://localhost:3000 || (cat server.log && exit 1)
+      - name: Wait for Selenium
+        run: |
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:4444/wd/hub/status | grep -q '"ready"[^,]*true'; then echo ready; exit 0; fi
+            sleep 3
+          done
+          exit 1
+      - name: UI test over HTTP
+        working-directory: app
+        env:
+          TEST_BASE_URL: http://localhost:3000
+          SELENIUM_HOST: http://localhost:4444/wd/hub
+        run: node ../tests/SeleniumTest.mjs
+
+  dependency-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: OWASP Dependency-Check
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: "ssd-practical"
+          path: "app"
+          format: "HTML"
+          out: "dependency-check-report"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-report
+          path: dependency-check-report
